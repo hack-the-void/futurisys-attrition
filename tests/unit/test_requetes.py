@@ -1,4 +1,4 @@
-import importlib.util
+import re
 from pathlib import Path
 
 import pytest
@@ -9,13 +9,12 @@ from attrition_api.dataset import charger_donnees_brutes, importer_employes
 from attrition_api.db import creer_moteur, enregistrer_modele, enregistrer_prediction
 from attrition_api.modele import charger_modele
 
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "interroger_db.py"
+FICHIER_REQUETES = Path(__file__).resolve().parents[2] / "db" / "requetes.sql"
 DOSSIER_SOURCES = Path(__file__).resolve().parents[1] / "donnees" / "sources"
-spec = importlib.util.spec_from_file_location("interroger_db", SCRIPT)
-interroger_db = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(interroger_db)
 
-REQUETES = interroger_db.charger_requetes()
+# Le fichier est découpé en requêtes nommées par leur ligne « -- nom: ».
+_blocs = re.split(r"^-- nom: *(\w+) *$", FICHIER_REQUETES.read_text(encoding="utf-8"), flags=re.M)
+REQUETES = {nom: sql.strip() for nom, sql in zip(_blocs[1::2], _blocs[2::2], strict=True)}
 
 
 @pytest.fixture
@@ -43,7 +42,12 @@ def moteur(url_base, exemples):
 
 
 def test_requetes_attendues():
-    assert {"dernieres", "synthese", "alertes_par_poste", "export"} <= set(REQUETES)
+    assert set(REQUETES) == {
+        "synthese",
+        "alertes_par_poste",
+        "performances_test",
+        "departs_par_departement",
+    }
 
 
 @pytest.mark.parametrize("nom", list(REQUETES))
@@ -69,9 +73,3 @@ def test_performances_test_recalculees_depuis_la_base(moteur):
     assert (ligne["employes"], ligne["departs"], ligne["vrais_positifs"]) == (2, 1, 1)
     assert (ligne["fausses_alertes"], ligne["departs_manques"]) == (1, 0)
     assert ligne["rappel"] == 1
-
-
-def test_export_contient_entrees_et_sorties(moteur):
-    with moteur.connect() as connexion:
-        colonnes = connexion.execute(text(REQUETES["export"])).keys()
-    assert {"poste", "heure_supplementaires", "probabilite", "risque_depart"} <= set(colonnes)

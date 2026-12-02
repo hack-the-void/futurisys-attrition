@@ -120,17 +120,6 @@ class EmployeResume(BaseModel):
     poste: str
 
 
-class FicheEmploye(Employe):
-    """Un employé du dataset, tel que l'API le voit : sans son départ réel."""
-
-    model_config = ConfigDict(
-        json_schema_extra={"examples": [{"id": 478, "departement": "Commercial"} | EXEMPLE_EMPLOYE]}
-    )
-
-    id: int
-    departement: str
-
-
 class Prediction(BaseModel):
     id_prediction: int
     id_employe: int | None = Field(None, description="Employé du dataset, s'il a été choisi")
@@ -153,20 +142,7 @@ class Prediction(BaseModel):
         )
 
 
-class PredictionDetaillee(Prediction):
-    entree: Employe
-
-
 class EtatService(BaseModel):
     statut: Literal["ok"]
     version_api: str
     version_modele: str
-
-
-class InfosModele(BaseModel):
-    version: str
-    algorithme: str
-    seuil: float
-    date_export: str
-    variables: list[str]
-    resultats_test: dict

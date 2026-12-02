@@ -14,26 +14,15 @@ from sqlalchemy.orm import Session
 from attrition_api import __version__
 from attrition_api.config import Settings
 from attrition_api.db import (
-    CHAMPS_ENTREE,
-    PredictionEnregistree,
     creer_moteur,
     enregistrer_modele,
     enregistrer_prediction,
     lire_employe,
     lister_employes,
-    lister_predictions,
     tables_manquantes,
 )
 from attrition_api.modele import ModeleAttrition, charger_modele
-from attrition_api.schemas import (
-    Employe,
-    EmployeResume,
-    EtatService,
-    FicheEmploye,
-    InfosModele,
-    Prediction,
-    PredictionDetaillee,
-)
+from attrition_api.schemas import Employe, EmployeResume, EtatService, Prediction
 from attrition_api.securite import verifier_cle_api
 
 DESCRIPTION = """
@@ -104,20 +93,6 @@ def etat(modele: ModeleCharge) -> EtatService:
     return EtatService(statut="ok", version_api=__version__, version_modele=modele.version)
 
 
-@app.get("/modele", tags=["Modèle"], dependencies=protegee)
-def infos_modele(modele: ModeleCharge) -> InfosModele:
-    """Décrit le modèle chargé : seuil, variables et résultats sur le jeu de test."""
-    meta = modele.metadonnees
-    return InfosModele(
-        version=meta["version"],
-        algorithme=meta["algorithme"],
-        seuil=meta["seuil"],
-        date_export=meta["date_export"],
-        variables=meta["colonnes"],
-        resultats_test=meta["resultats_test"],
-    )
-
-
 @app.post(
     "/predictions",
     tags=["Prédictions"],
@@ -145,28 +120,9 @@ def employes(
     session: SessionBase,
     limite: Annotated[int, Query(ge=1, le=100)] = 20,
     decalage: Annotated[int, Query(ge=0)] = 0,
-    departement: str | None = None,
-    poste: str | None = None,
 ) -> list[EmployeResume]:
-    """Liste les employés de la base, pour en choisir un. Filtres facultatifs."""
-    lignes = lister_employes(session, limite, decalage, departement, poste)
-    return [EmployeResume(**ligne) for ligne in lignes]
-
-
-def fiche_employe(id_employe: int, session: SessionBase) -> FicheEmploye:
-    ligne = lire_employe(session, id_employe)
-    if ligne is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Employé introuvable")
-    return FicheEmploye(**ligne)
-
-
-FicheChoisie = Annotated[FicheEmploye, Depends(fiche_employe)]
-
-
-@app.get("/employes/{id_employe}", tags=["Employés"], dependencies=protegee)
-def lire_fiche(fiche: FicheChoisie) -> FicheEmploye:
-    """Les 25 champs RH d'un employé, tels que le modèle les recevra."""
-    return fiche
+    """Liste les employés de la base, pour en choisir un."""
+    return [EmployeResume(**ligne) for ligne in lister_employes(session, limite, decalage)]
 
 
 @app.post(
@@ -175,25 +131,10 @@ def lire_fiche(fiche: FicheChoisie) -> FicheEmploye:
     dependencies=protegee,
     status_code=status.HTTP_201_CREATED,
 )
-def predire_employe(fiche: FicheChoisie, modele: ModeleCharge, session: SessionBase) -> Prediction:
+def predire_employe(id_employe: int, modele: ModeleCharge, session: SessionBase) -> Prediction:
     """Fait passer l'employé choisi par le modèle, enregistre et renvoie la prédiction."""
-    employe = Employe(**fiche.model_dump(include=set(Employe.model_fields)))
-    return calculer_et_enregistrer(employe, modele, session, id_employe=fiche.id)
-
-
-@app.get("/predictions", tags=["Prédictions"], dependencies=protegee)
-def dernieres_predictions(
-    session: SessionBase, limite: Annotated[int, Query(ge=1, le=100)] = 20
-) -> list[Prediction]:
-    """Liste les dernières prédictions enregistrées, de la plus récente à la plus ancienne."""
-    return [Prediction.depuis_base(ligne) for ligne in lister_predictions(session, limite)]
-
-
-@app.get("/predictions/{id_prediction}", tags=["Prédictions"], dependencies=protegee)
-def lire_prediction(id_prediction: int, session: SessionBase) -> PredictionDetaillee:
-    """Renvoie une prédiction enregistrée et les données RH qui l'ont produite."""
-    ligne = session.get(PredictionEnregistree, id_prediction)
+    ligne = lire_employe(session, id_employe)
     if ligne is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Prédiction introuvable")
-    entree = Employe(**{champ: getattr(ligne.entree, champ) for champ in CHAMPS_ENTREE})
-    return PredictionDetaillee(**Prediction.depuis_base(ligne).model_dump(), entree=entree)
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Employé introuvable")
+    employe = Employe(**{champ: ligne[champ] for champ in Employe.model_fields})
+    return calculer_et_enregistrer(employe, modele, session, id_employe=id_employe)

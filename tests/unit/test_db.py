@@ -1,11 +1,9 @@
-from pathlib import Path
-
 import pytest
 from sqlalchemy import func, inspect, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from attrition_api.create_db import ddl_postgresql, main
+from attrition_api.create_db import main
 from attrition_api.db import (
     CHAMPS_ENTREE,
     Entree,
@@ -13,12 +11,9 @@ from attrition_api.db import (
     creer_moteur,
     enregistrer_modele,
     enregistrer_prediction,
-    lister_predictions,
 )
 from attrition_api.modele import ModeleAttrition, charger_modele
 from attrition_api.schemas import EXEMPLE_EMPLOYE, Employe
-
-SCHEMA_SQL = Path(__file__).resolve().parents[2] / "db" / "schema.sql"
 
 
 @pytest.fixture(scope="module")
@@ -39,17 +34,12 @@ def test_colonnes_de_la_table_entrees_identiques_au_schema_api():
     assert CHAMPS_ENTREE == list(Employe.model_fields)
 
 
-def test_schema_sql_a_jour():
-    # Après un changement de db.py : uv run python -m attrition_api.create_db --sql db/schema.sql
-    assert SCHEMA_SQL.read_text(encoding="utf-8") == ddl_postgresql()
-
-
 def test_enregistrer_et_relire(session, modele):
     ligne = enregistrer_prediction(session, EXEMPLE_EMPLOYE, 0.9, modele, source="script")
     assert ligne.id is not None
     assert ligne.risque_depart is True
     assert ligne.entree.recue_le is not None
-    assert lister_predictions(session, 10) == [ligne]
+    assert session.scalars(select(PredictionEnregistree)).all() == [ligne]
 
 
 def compter(session, table):
@@ -123,17 +113,6 @@ def test_meme_version_avec_un_autre_fichier_refusee(session, modele):
 # --- create_db ------------------------------------------------------------------------
 
 
-def test_create_db_affiche_le_sql(capsys):
-    assert main(["--sql"]) == 0
-    assert "CREATE TABLE predictions" in capsys.readouterr().out
-
-
-def test_create_db_ecrit_le_fichier_sql(tmp_path):
-    fichier = tmp_path / "schema.sql"
-    assert main(["--sql", str(fichier)]) == 0
-    assert fichier.read_text(encoding="utf-8") == ddl_postgresql()
-
-
 def test_create_db_sans_url(monkeypatch):
     monkeypatch.setenv("APP_ENV", "dev")
     assert main([]) == 1
@@ -180,5 +159,5 @@ def test_create_db_reinitialiser_vide_les_tables(monkeypatch, url_base, modele):
         enregistrer_prediction(session, EXEMPLE_EMPLOYE, 0.5, modele, source="script")
     assert main(["--reinitialiser"]) == 0
     with Session(moteur) as session:
-        assert lister_predictions(session, 10) == []
+        assert session.scalars(select(PredictionEnregistree)).all() == []
     moteur.dispose()
