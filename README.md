@@ -4,8 +4,37 @@
 
 Ce dépôt reprend le modèle du projet 4 du parcours Data Scientist d'OpenClassrooms.
 Une API FastAPI le sert pour estimer le risque de démission d'un employé, et chaque
-prédiction est enregistrée dans PostgreSQL, avec le dataset complet du projet 4. Le projet est un POC déployé en local avec
-Docker Compose, comme la mission l'autorise.
+prédiction est enregistrée dans PostgreSQL, avec le dataset complet du projet 4. Le projet
+est un POC déployé en local avec Docker Compose, comme la mission l'autorise.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U["Utilisateur RH<br>Swagger ou client HTTP"] -->|"X-API-Key"| API
+
+    subgraph compose["Docker Compose, en local"]
+        API["API FastAPI<br>validation Pydantic"] --> M["Modèle<br>HistGradientBoosting 1.0.0"]
+        API -->|"rôle api_attrition :<br>lecture et ajout"| DB[("PostgreSQL 17")]
+        INIT["init-db<br>tables, rôle, droits"] -->|"compte propriétaire"| DB
+    end
+
+    IMP["importer_dataset.py<br>1 470 employés"] -->|"compte propriétaire"| DB
+    GH["GitHub Actions<br>CI, CD, release"] -.->|"tests sur un PostgreSQL jetable"| API
+```
+
+1. L'utilisateur choisit un employé (`GET /employes`) ou saisit ses 25 champs RH.
+2. L'API lit la fiche dans `employes`, la valide avec Pydantic et la passe au modèle.
+3. L'entrée et la prédiction sont écrites dans PostgreSQL, dans une même transaction,
+   avec la version du modèle. L'API renvoie ensuite le résultat.
+
+| Choix | Raison |
+| --- | --- |
+| FastAPI et Pydantic | Validation des entrées et documentation Swagger générées depuis les mêmes schémas |
+| PostgreSQL et SQLAlchemy | Base relationnelle demandée par la mission ; tables décrites une seule fois en Python, script SQL généré |
+| Docker Compose | Une commande installe la base, crée les tables et les droits, puis lance l'API |
+| uv | Versions figées dans `uv.lock`, indispensables pour recharger le modèle joblib |
+| GitHub Actions | Tests à chaque push, contrôles obligatoires avant fusion, release sur tag |
 
 ## Le modèle
 
@@ -23,8 +52,10 @@ restent hors de Git. [scripts/exporter_modele.py](scripts/exporter_modele.py) en
 modèle seul dans [src/attrition_api/artefacts/](src/attrition_api/artefacts/). Il vérifie
 d'abord que l'API reconstruit à l'identique les 44 variables des 1 470 employés. Le fichier
 `modele_attrition.json` décrit le seuil, les médianes de salaire figées, les résultats du
-test, les versions des bibliothèques et l'empreinte des données. Les conditions de
-réutilisation du modèle sont dans [docs/STANDARDS.md](docs/STANDARDS.md#artefact-de-modèle).
+test, les versions des bibliothèques et l'empreinte des données.
+
+La documentation technique du modèle est dans [docs/MODELE.md](docs/MODELE.md) : données,
+variables, choix du seuil, performances, limites, maintenance et protocole de mise à jour.
 
 ## Installer et tester
 
@@ -184,6 +215,10 @@ uv run python scripts/interroger_db.py performances_test  # sur les employés d�
   en temps constant. Une clé absente ou fausse renvoie 401. Si aucune clé n'est configurée,
   l'API renvoie 503 au lieu de laisser passer les appels. Dans Swagger, la clé se saisit
   avec le bouton **Authorize**.
+- **Mots de passe :** aucun mot de passe d'utilisateur n'est stocké par l'API. Les deux
+  comptes PostgreSQL ont chacun leur mot de passe, que PostgreSQL 17 conserve haché en
+  SCRAM-SHA-256 : la base ne garde jamais le mot de passe en clair. La clé d'API reste
+  dans l'environnement, jamais en base ni dans les logs.
 - **Secrets :** ils sont lus depuis l'environnement ou depuis `.env`, qui n'est pas
   versionné ni copié dans l'image Docker (`.dockerignore`). En production, ils viennent des
   secrets GitHub et sont contrôlés avant la livraison. Gitleaks les recherche à chaque push.
@@ -207,7 +242,7 @@ uv run python scripts/interroger_db.py performances_test  # sur les employés d�
 | [tests/](tests/) | Tests unitaires dans `unit/`, tests de l'API dans `fonctionnels/` |
 | [scripts/](scripts/) | Export du modèle, import du dataset, requêtes sur la base, tableau de bord |
 | [db/](db/) | Script SQL, requêtes nommées et exemples |
-| [docs/](docs/) | Conventions, pipeline CI/CD et base de données |
+| [docs/](docs/) | Modèle, base de données, pipeline CI/CD et conventions |
 
 Avant d'ouvrir une pull request vers `main`, lancer `uv run --locked ruff check .`,
 `uv run --locked ruff format --check .` et `uv run --locked pytest`. Les conventions de
