@@ -1,13 +1,14 @@
 from pathlib import Path
 
 import pytest
-from sqlalchemy import inspect
+from sqlalchemy import func, inspect, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from attrition_api.create_db import ddl_postgresql, main
 from attrition_api.db import (
     CHAMPS_ENTREE,
+    Entree,
     PredictionEnregistree,
     creer_moteur,
     enregistrer_modele,
@@ -49,6 +50,39 @@ def test_enregistrer_et_relire(session, modele):
     assert ligne.risque_depart is True
     assert ligne.entree.recue_le is not None
     assert lister_predictions(session, 10) == [ligne]
+
+
+def compter(session, table):
+    return session.scalar(select(func.count()).select_from(table))
+
+
+def test_supprimer_une_entree_supprime_ses_predictions(session, modele):
+    garde = enregistrer_prediction(session, EXEMPLE_EMPLOYE, 0.2, modele, source="script")
+    supprimee = enregistrer_prediction(session, EXEMPLE_EMPLOYE, 0.9, modele, source="script")
+    session.execute(text("DELETE FROM entrees WHERE id = :id"), {"id": supprimee.entree.id})
+    session.commit()
+    session.expire_all()
+    assert compter(session, Entree) == 1
+    assert [p.id for p in session.scalars(select(PredictionEnregistree))] == [garde.id]
+
+
+def test_prediction_d_un_modele_inconnu_refusee(session, modele):
+    ligne = enregistrer_prediction(session, EXEMPLE_EMPLOYE, 0.5, modele, source="script")
+    with pytest.raises(IntegrityError):
+        session.execute(
+            text("UPDATE predictions SET version_modele = '9.9.9' WHERE id = :id"), {"id": ligne.id}
+        )
+        session.commit()
+    session.rollback()
+
+
+def test_entree_liee_a_un_employe_inconnu_refusee(session, modele):
+    with pytest.raises(IntegrityError):
+        enregistrer_prediction(
+            session, EXEMPLE_EMPLOYE, 0.5, modele, source="api", employe_id=999_999
+        )
+    session.rollback()
+    assert compter(session, Entree) == 0
 
 
 def test_risque_calcule_avec_le_seuil(session, modele):
