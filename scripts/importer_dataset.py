@@ -1,14 +1,6 @@
-"""Insère le dataset complet du projet 4 dans PostgreSQL.
+"""Insère les 1 470 employés du projet 4 dans PostgreSQL, avec le compte propriétaire.
 
-Les CSV et l'artefact d'origine restent hors du dépôt : le script les lit dans le dossier
-du projet 4. Le découpage train/test vient de l'artefact d'origine, pour pouvoir comparer
-en SQL les prédictions demandées à l'API aux départs réels du jeu de test.
-
-Aucune prédiction n'est calculée : l'utilisateur choisit un employé, et l'API le fait passer
-par le modèle à ce moment-là (POST /employes/{id}/predictions).
-
-Le script utilise ADMIN_DATABASE_URL, ou DATABASE_URL à défaut : il écrit dans la table
-`employes`, ce que le rôle de l'API n'a pas le droit de faire.
+Le découpage train/test vient de l'artefact du projet 4.
 
 Usage :
     uv run python scripts/importer_dataset.py --source ../technova-attrition

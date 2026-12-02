@@ -45,9 +45,6 @@ def predire(client, employe=EXEMPLE_EMPLOYE):
     return reponse.json()
 
 
-# --- Service et documentation ---------------------------------------------------------
-
-
 def test_health_sans_authentification(client):
     reponse = client.get("/health")
     assert reponse.status_code == 200
@@ -70,9 +67,6 @@ def test_modele_enregistre_au_demarrage(client, session):
     modele = session.get(ModeleEnregistre, "1.0.0")
     assert modele.algorithme == "HistGradientBoostingClassifier"
     assert modele.resultats_test["matrice_confusion"]["vp"] == 33
-
-
-# --- Authentification -----------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -101,9 +95,6 @@ def test_cle_non_configuree(monkeypatch, url_base):
 def test_appel_refuse_n_est_pas_enregistre(client, session):
     client.post("/predictions", json=EXEMPLE_EMPLOYE)
     assert session.scalar(select(func.count()).select_from(Entree)) == 0
-
-
-# --- Modèle et prédictions ------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -141,9 +132,6 @@ def test_entree_invalide_ni_predite_ni_enregistree(client, session, corps):
     reponse = client.post("/predictions", headers=EN_TETES, json=corps)
     assert reponse.status_code == 422
     assert session.scalar(select(func.count()).select_from(Entree)) == 0
-
-
-# --- Employés de la base -------------------------------------------------------------
 
 
 def test_lister_les_employes(client, employes):
@@ -205,9 +193,6 @@ def test_employe_introuvable(client, session, employes):
     reponse = client.post("/employes/1/predictions", headers=EN_TETES)
     assert reponse.status_code == 404
     assert session.scalar(select(func.count()).select_from(Entree)) == 0
-
-
-# --- Démarrage ------------------------------------------------------------------------
 
 
 def test_demarrage_refuse_en_production_sans_secrets(monkeypatch):

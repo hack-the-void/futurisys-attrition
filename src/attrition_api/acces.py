@@ -1,13 +1,4 @@
-"""Rôle PostgreSQL de l'API et droits d'accès aux tables.
-
-Deux comptes, chacun avec le minimum de droits nécessaire :
-- le propriétaire (`POSTGRES_USER`) : `create_db`, import du dataset, analyses ;
-- `api_attrition`, pour l'API : lire et ajouter dans `modeles`, `entrees` et `predictions`,
-  et lire dans `employes` les seules colonnes utiles au modèle.
-
-L'API ne peut ni modifier ni supprimer une prédiction, ni lire le départ réel d'un employé,
-ni changer le schéma. Une faille dans l'API ne peut donc pas effacer l'historique.
-"""
+"""Rôle PostgreSQL de l'API : lecture et ajout seulement, sans accès au départ réel."""
 
 from psycopg import sql
 from sqlalchemy import Engine, text

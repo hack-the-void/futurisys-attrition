@@ -4,8 +4,8 @@
 
 Ce dépôt reprend le modèle du projet 4 du parcours Data Scientist d'OpenClassrooms.
 Une API FastAPI le sert pour estimer le risque de démission d'un employé, et chaque
-prédiction est enregistrée dans PostgreSQL, avec le dataset complet du projet 4. Le projet
-est un POC déployé en local avec Docker Compose, comme la mission l'autorise.
+prédiction est enregistrée dans PostgreSQL, avec le dataset complet du projet 4. Ce POC
+se déploie en local avec Docker Compose.
 
 ## Architecture
 
@@ -79,7 +79,7 @@ comprises, et échoue sous 90 %. Le terminal liste les lignes non couvertes. Pou
 les tests des droits PostgreSQL sont ignorés : la couverture complète s'obtient avec
 `TEST_DATABASE_URL`, comme en CI.
 
-Le rapport de chaque exécution de la CI est dans le résumé du job **Tests** et dans
+Le rapport de chaque exécution de la CI est dans le résumé du job Tests et dans
 l'artefact `rapport-couverture`. Chaque GitHub Release contient aussi le rapport HTML du
 commit livré (`rapport-couverture-vX.Y.Z.zip`).
 
@@ -171,12 +171,16 @@ décrits dans
 uv run python scripts/importer_dataset.py --source ../technova-attrition  # 1 470 employés
 ```
 
-**Stockage.** Le dataset est importé une fois, sans prédiction. Ensuite, chaque appel au
+### Stockage
+
+Le dataset est importé une fois, sans prédiction. Ensuite, chaque appel au
 modèle ajoute une entrée (les 25 champs validés) et sa prédiction, dans une même
 transaction, avec la version du modèle. Rien n'est modifié ni supprimé par l'API : la
 table `predictions` est l'historique complet des échanges entre l'API et la base.
 
-**Besoins analytiques.** Les RH veulent savoir combien d'alertes le modèle lève, sur quels
+### Besoins analytiques
+
+Les RH veulent savoir combien d'alertes le modèle lève, sur quels
 postes et départements, et si ces alertes correspondent à de vrais départs. L'équipe data
 veut suivre le modèle dans le temps pour savoir quand le réentraîner. Les quatre requêtes
 de [db/requetes.sql](db/requetes.sql) répondent à ces questions et peuvent alimenter un
@@ -188,26 +192,26 @@ docker compose exec -T db psql -U attrition -d attrition < db/requetes.sql
 
 ## Authentification et sécurité
 
-- **Clé d'API :** les routes du modèle exigent l'en-tête `X-API-Key`, comparé à `API_KEY`
+- Clé d'API : les routes du modèle exigent l'en-tête `X-API-Key`, comparé à `API_KEY`
   en temps constant. Une clé absente ou fausse renvoie 401. Si aucune clé n'est configurée,
   l'API renvoie 503 au lieu de laisser passer les appels. Dans Swagger, la clé se saisit
-  avec le bouton **Authorize**.
-- **Mots de passe :** aucun mot de passe d'utilisateur n'est stocké par l'API. Les deux
+  avec le bouton Authorize.
+- Mots de passe : aucun mot de passe d'utilisateur n'est stocké par l'API. Les deux
   comptes PostgreSQL ont chacun leur mot de passe, que PostgreSQL 17 conserve haché en
   SCRAM-SHA-256 : la base ne garde jamais le mot de passe en clair. La clé d'API reste
   dans l'environnement, jamais en base ni dans les logs.
-- **Secrets :** ils sont lus depuis l'environnement ou depuis `.env`, qui n'est pas
+- Secrets : ils sont lus depuis l'environnement ou depuis `.env`, qui n'est pas
   versionné ni copié dans l'image Docker (`.dockerignore`). En production, ils viennent des
   secrets GitHub et sont contrôlés avant la livraison. Gitleaks les recherche à chaque push.
-- **Modèle :** joblib exécute du code au chargement. L'API ne charge le fichier que si son
+- Modèle : joblib exécute du code au chargement. L'API ne charge le fichier que si son
   empreinte SHA-256 correspond à celle des métadonnées. Cela protège contre un fichier
   corrompu ou remplacé seul, mais pas contre une modification du dépôt lui-même.
-- **Base :** l'API se connecte avec un rôle qui ne peut que lire et ajouter des
+- Base : l'API se connecte avec un rôle qui ne peut que lire et ajouter des
   prédictions, sans modification ni suppression. Dans le dataset, il ne lit que les champs
   du modèle, pas le départ réel. Les requêtes passent
   par SQLAlchemy, avec des paramètres liés, ce qui écarte les injections SQL. Le conteneur
   de l'API tourne sans privilèges root.
-- **Données :** l'artefact versionné ne contient aucune donnée RH, et le dataset reste hors
+- Données : l'artefact versionné ne contient aucune donnée RH, et le dataset reste hors
   de Git. Seuls trois employés du jeu de test (478, 734 et 1839) sont versionnés : ils
   servent d'exemple dans Swagger et de références dans les tests.
 
@@ -233,10 +237,10 @@ dépendances, exporter de nouveau `requirements.txt` :
 [ci.yml](.github/workflows/ci.yml) tourne à chaque push et sur les pull requests vers
 `main`. Ses quatre jobs sont obligatoires pour fusionner, et durent moins d'une minute :
 
-- **Lint** : Ruff, et `requirements.txt` identique à `uv.lock` ;
-- **Tests** : pytest sur un PostgreSQL 17 jetable, avec au moins 90 % de couverture ;
-- **Image Docker** : construction de l'image de l'API ;
-- **Secrets** : Gitleaks sur les commits envoyés.
+- Lint : Ruff, et `requirements.txt` identique à `uv.lock` ;
+- Tests : pytest sur un PostgreSQL 17 jetable, avec au moins 90 % de couverture ;
+- Image Docker : construction de l'image de l'API ;
+- Secrets : Gitleaks sur les commits envoyés.
 
 | Environnement | Configuration |
 | --- | --- |

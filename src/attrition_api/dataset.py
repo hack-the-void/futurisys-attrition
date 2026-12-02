@@ -1,8 +1,4 @@
-"""Chargement du dataset du projet 4 et insertion dans PostgreSQL.
-
-Les trois extraits CSV (SIRH, évaluations, sondage) restent hors du dépôt. Ce module les
-rapproche comme le projet 4 et les insère dans la table `employes`.
-"""
+"""Rapprochement des trois extraits CSV du projet 4 et import dans la table employes."""
 
 from collections.abc import Collection
 from pathlib import Path
@@ -17,10 +13,7 @@ CIBLE = "a_quitte_l_entreprise"
 
 
 def charger_donnees_brutes(dossier: Path) -> pd.DataFrame:
-    """Rapproche les trois extraits comme `charger_donnees_centrales` du projet 4.
-
-    Toutes les colonnes sont gardées, y compris celles que le modèle n'utilise pas.
-    """
+    """Rapproche les trois extraits comme `charger_donnees_centrales` du projet 4."""
     sirh = pd.read_csv(dossier / "extrait_sirh.csv")
     evals = pd.read_csv(dossier / "extrait_eval.csv")
     sondage = pd.read_csv(dossier / "extrait_sondage.csv", dtype={"code_sondage": str})
@@ -42,13 +35,9 @@ def charger_donnees_brutes(dossier: Path) -> pd.DataFrame:
 
 
 def importer_employes(session: Session, brut: pd.DataFrame, ids_test: Collection[int]) -> int:
-    """Insère ou met à jour les employés du dataset. Renvoie le nombre de lignes.
-
-    Aucune prédiction n'est calculée ici : c'est l'utilisateur qui demande à l'API la
-    prédiction d'un employé. Un nouvel import garde donc les prédictions déjà faites.
-    """
+    """Insère ou met à jour les employés, sans toucher aux prédictions. Renvoie leur nombre."""
     ids_test = set(ids_test)
-    # Les employés déjà en base sont chargés en une requête, puis mis à jour par merge.
+    # Charge les employés existants en une requête : merge les trouve ensuite en mémoire.
     session.scalars(select(EmployeDataset)).all()
     # astype(object) donne des types Python natifs, attendus par le pilote de la base.
     for id_employee, ligne in brut.astype(object).iterrows():

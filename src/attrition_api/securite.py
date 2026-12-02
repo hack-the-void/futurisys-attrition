@@ -12,7 +12,6 @@ def verifier_cle_api(request: Request, cle_recue: str | None = Depends(en_tete_c
     cle_attendue = request.app.state.settings.api_key
     if cle_attendue is None:
         raise HTTPException(503, "API_KEY n'est pas configurée")
-    # compare_digest compare en temps constant.
     if cle_recue is None or not secrets.compare_digest(
         cle_recue.encode(), cle_attendue.get_secret_value().encode()
     ):

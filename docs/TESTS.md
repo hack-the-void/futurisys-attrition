@@ -5,20 +5,20 @@ et les points faibles que les tests ont permis de trouver et de corriger.
 
 ## Stratégie
 
-- **Tests unitaires** (`tests/unit/`) : chaque module est testé seul. Configuration,
+- Tests unitaires (`tests/unit/`) : chaque module est testé seul. Configuration,
   calcul des variables, chargement du modèle, schémas Pydantic, tables, droits, import du
   dataset, requêtes SQL.
-- **Tests fonctionnels** (`tests/fonctionnels/`) : l'API entière est appelée comme par un
+- Tests fonctionnels (`tests/fonctionnels/`) : l'API entière est appelée comme par un
   client, avec le vrai modèle et une vraie base. Chaque route est testée dans les cas
   normaux et dans les cas d'erreur.
-- **Jeux de test réels** : trois employés du jeu de test du projet 4 servent de références.
+- Jeux de test réels : trois employés du jeu de test du projet 4 servent de références.
   Le 478 est parti et signalé, le 734 est resté et non signalé, le 1839 est resté mais
   signalé, donc une fausse alerte. Leurs probabilités attendues sont dans
   `tests/donnees/exemples_reference.json`, et les mini-extraits CSV de `tests/donnees/sources/`
   testent l'import.
-- **Deux bases** : SQLite par défaut en local, pour aller vite ; PostgreSQL 17 en CI et
+- Deux bases : SQLite par défaut en local, pour aller vite ; PostgreSQL 17 en CI et
   avec `TEST_DATABASE_URL`, pour tester aussi les rôles et les droits.
-- **Reproductibilité** : chaque test part d'une base vide et d'un environnement sans
+- Reproductibilité : chaque test part d'une base vide et d'un environnement sans
   variables. Le modèle est déterministe : les probabilités sont comparées à 10⁻⁹ près.
 
 ```bash
@@ -43,7 +43,7 @@ uv run --locked pytest --cov-report=html        # puis ouvrir htmlcov/index.html
 ## Couverture
 
 Mesurée avec pytest-cov, branches comprises, sur PostgreSQL le 2 décembre 2026 :
-119 tests et **99 %** de couverture. Le seuil minimal est 90 % : en dessous, pytest échoue.
+119 tests et 99 % de couverture. Le seuil minimal est 90 % : en dessous, pytest échoue.
 
 | Module | Instructions | Non couvertes | Branches | Couverture |
 | --- | ---: | ---: | ---: | ---: |
@@ -57,14 +57,14 @@ Mesurée avec pytest-cov, branches comprises, sur PostgreSQL le 2 décembre 2026
 | `modele.py` | 29 | 0 | 4 | 100 % |
 | `schemas.py` | 70 | 0 | 10 | 100 % |
 | `securite.py` | 10 | 0 | 4 | 100 % |
-| **Total** | **431** | **2** | **52** | **99 %** |
+| Total | 431 | 2 | 52 | 99 % |
 
 Les deux lignes non couvertes de `create_db.py` lancent `--roles` en ligne de commande. La
 création du rôle elle-même est testée dans `test_acces.py`, et `docker compose` l'exécute à
 chaque démarrage.
 
 Le rapport complet est produit à chaque exécution :
-- dans le résumé du job **Tests** de GitHub Actions ;
+- dans le résumé du job Tests de GitHub Actions ;
 - dans l'artefact `rapport-couverture` (HTML et XML) ;
 - en pièce jointe de chaque GitHub Release (`rapport-couverture-vX.Y.Z.zip`).
 
