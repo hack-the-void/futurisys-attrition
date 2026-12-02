@@ -14,9 +14,10 @@ aux contrôles obligatoires de la protection de `main`.
   qu'il reconnaît.
 
 Avant de fusionner, mettre la branche à jour avec `main` et résoudre les conversations de la PR.
-Ce projet est individuel et aucune approbation de revue n'est exigée. Le 6 novembre 2026,
-les jobs prenaient environ dix secondes chacun une fois démarrés. Refaire la mesure après
-l'ajout du modèle et de l'API. La mission fixe un seuil de dix minutes.
+Ce projet est individuel et aucune approbation de revue n'est exigée. Mesuré le 23 novembre
+2026, avec le modèle, l'API et PostgreSQL : une exécution complète de la CI dure moins
+d'une minute, car les quatre jobs tournent en parallèle. La mission fixe un seuil de dix
+minutes.
 
 ## Variables et secrets
 
