@@ -75,7 +75,7 @@ Sur les 294 employés du test, dont 47 départs :
 | **Reste** | 183 | 64 fausses alertes |
 | **Part** | 14 départs manqués | 33 |
 
-Ces chiffres sont dans `modele_attrition.json` et `GET /modele` les renvoie. La requête
+Ces chiffres sont dans `modele_attrition.json`. La requête
 `performances_test` de [db/requetes.sql](../db/requetes.sql) les recalcule depuis la base,
 à partir des prédictions demandées à l'API pour les employés du test.
 
@@ -114,10 +114,11 @@ Chaque prédiction est enregistrée avec ses données d'entrée. Une fois par mo
 data lance ces requêtes :
 
 ```bash
-uv run python scripts/interroger_db.py synthese            # volume, alertes, probabilité moyenne
-uv run python scripts/interroger_db.py alertes_par_poste
-uv run python scripts/interroger_db.py performances_test
+docker compose exec -T db psql -U attrition -d attrition < db/requetes.sql
 ```
+
+`synthese` donne le volume, les alertes et la probabilité moyenne, `alertes_par_poste` la
+répartition par poste, et `performances_test` les résultats sur les employés du test.
 
 Signes d'alerte :
 - le taux d'alerte s'écarte nettement des 33 % du jeu de test ;
@@ -136,9 +137,9 @@ Signes d'alerte :
 
 ## Protocole de mise à jour
 
-1. **Entraîner** dans le projet 4 avec de nouveaux extraits. Respecter les conventions de
-   [STANDARDS.md](STANDARDS.md#entraînement-et-évaluation) : graine, découpage, validation
-   croisée, seuil par F2, médianes calculées sur le seul train.
+1. **Entraîner** dans le projet 4 avec de nouveaux extraits, avec les mêmes règles : graine
+   42, découpage stratifié 80/20, validation croisée à cinq plis sur le train, seuil par
+   F2 sur les prédictions hors pli, médianes de salaire calculées sur le seul train.
 2. **Comparer** le nouveau modèle à l'actuel sur le même jeu de test. Le remplacer
    seulement si la PR-AUC progresse sans baisse de rappel au seuil retenu.
 3. **Exporter** sur une branche `feature/modele-X.Y.Z` :
@@ -151,7 +152,7 @@ Signes d'alerte :
 4. **Vérifier** avec `uv run pytest`. Les tests qui comparent des probabilités fixes
    échouent si le modèle a changé : relire les nouvelles valeurs avant de les accepter.
 5. **Livrer** par une PR, puis une nouvelle version de l'API avec son tag
-   ([CI_CD.md](CI_CD.md#publier-une-version)).
+   (voir [Publier une version](../README.md#publier-une-version)).
 6. **Déployer** avec `docker compose up -d --build`. Au démarrage, l'API ajoute la
    nouvelle version dans la table `modeles`. Les anciennes prédictions gardent la version
    qui les a produites.

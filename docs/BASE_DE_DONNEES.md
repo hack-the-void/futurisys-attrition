@@ -53,9 +53,9 @@ erDiagram
     }
 ```
 
-Le script SQL complet est dans [db/schema.sql](../db/schema.sql). Il est généré à partir de
-[src/attrition_api/db.py](../src/attrition_api/db.py), et un test vérifie que les deux
-restent identiques.
+Les tables, contraintes et index sont décrits une seule fois, en Python, dans
+[src/attrition_api/db.py](../src/attrition_api/db.py). Le script
+[create_db.py](../src/attrition_api/create_db.py) les crée dans PostgreSQL.
 
 ## Les tables
 
@@ -95,7 +95,7 @@ Deux comptes PostgreSQL, chacun avec son mot de passe dans `.env` :
 
 | Compte | Variable | Droits | Utilisé par |
 | --- | --- | --- | --- |
-| `attrition` | `ADMIN_DATABASE_URL` | Propriétaire de la base | `create_db`, l'import du dataset, `interroger_db.py` |
+| `attrition` | `ADMIN_DATABASE_URL` | Propriétaire de la base | `create_db`, l'import du dataset, les requêtes d'analyse |
 | `api_attrition` | `DATABASE_URL` | `SELECT` et `INSERT` sur `modeles`, `entrees` et `predictions` ; `SELECT` sur 27 colonnes de `employes` | L'API |
 
 L'API lit dans `employes` l'identifiant, le département et les 25 champs du modèle, grâce
@@ -103,9 +103,8 @@ L'API lit dans `employes` l'identifiant, le département et les 25 champs du mod
 le découpage `jeu`. Elle ne peut ni modifier ni supprimer une prédiction, ni créer ou
 supprimer une table. Si elle était compromise, elle
 ne pourrait pas effacer l'historique. `PUBLIC` perd aussi ses droits par défaut sur la
-base. Les instructions `GRANT` sont dans [src/attrition_api/acces.py](../src/attrition_api/acces.py)
-et à la fin de [db/schema.sql](../db/schema.sql). Des tests se connectent avec ce rôle
-et vérifient chaque refus.
+base. Les instructions `GRANT` sont dans [src/attrition_api/acces.py](../src/attrition_api/acces.py).
+Des tests se connectent avec ce rôle et vérifient chaque refus.
 
 ## Créer la base et importer le dataset
 
@@ -117,7 +116,7 @@ uv run python scripts/importer_dataset.py --source ../technova-attrition
 
 `create_db` utilise le compte propriétaire. `--roles` crée `api_attrition` avec le mot de
 passe `API_DB_PASSWORD`, ou le met à jour. `--reinitialiser` supprime puis recrée les
-tables. `--sql` affiche le script SQL sans l'exécuter. Avec `docker compose up`, le service
+tables. Avec `docker compose up`, le service
 `init-db` lance `create_db --roles` avant l'API.
 
 L'import lit les trois CSV du projet 4 et prend la liste du jeu de test dans son artefact
@@ -128,7 +127,7 @@ prédictions déjà faites.
 ## Prédire un employé de la base
 
 ```bash
-curl "http://127.0.0.1:8000/employes?departement=Commercial&limite=5" -H "X-API-Key: $API_KEY"
+curl "http://127.0.0.1:8000/employes?limite=5" -H "X-API-Key: $API_KEY"
 curl -X POST http://127.0.0.1:8000/employes/478/predictions -H "X-API-Key: $API_KEY"
 ```
 
@@ -141,17 +140,20 @@ jeu de test déjà prédits. Un employé prédit plusieurs fois ne compte qu'une
 les 294 employés du test prédits, on retrouve les résultats du projet 4 : 33 départs
 détectés, 64 fausses alertes et 14 départs manqués.
 
-## Requêtes
+## Requêtes d'analyse
 
-[db/requetes.sql](../db/requetes.sql) contient des requêtes nommées : synthèse, alertes par
-poste, performances sur le test, départs par département... Elles portent sur le dataset
-importé et sur les prédictions demandées à l'API.
+[db/requetes.sql](../db/requetes.sql) contient quatre requêtes nommées, sur le dataset
+importé et sur les prédictions demandées à l'API :
+
+| Requête | Question |
+| --- | --- |
+| `synthese` | Combien de prédictions et d'alertes, et quelle probabilité moyenne, par version du modèle ? |
+| `alertes_par_poste` | Quels postes concentrent les alertes ? |
+| `performances_test` | Sur les employés du test déjà prédits, combien de départs détectés et de fausses alertes ? |
+| `departs_par_departement` | Le taux d'alerte suit-il le taux de départ réel de chaque département ? |
 
 ```bash
-uv run python scripts/interroger_db.py --liste
-uv run python scripts/interroger_db.py alertes_par_poste
-uv run python scripts/interroger_db.py departs_par_departement
-uv run python scripts/interroger_db.py export --csv predictions.csv
+docker compose exec -T db psql -U attrition -d attrition < db/requetes.sql
 ```
 
 ## Données personnelles

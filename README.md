@@ -31,7 +31,7 @@ flowchart LR
 | Choix | Raison |
 | --- | --- |
 | FastAPI et Pydantic | Validation des entrées et documentation Swagger générées depuis les mêmes schémas |
-| PostgreSQL et SQLAlchemy | Base relationnelle demandée par la mission ; tables décrites une seule fois en Python, script SQL généré |
+| PostgreSQL et SQLAlchemy | Base relationnelle demandée par la mission ; tables décrites une seule fois en Python et créées par un script |
 | Docker Compose | Une commande installe la base, crée les tables et les droits, puis lance l'API |
 | uv | Versions figées dans `uv.lock`, indispensables pour recharger le modèle joblib |
 | GitHub Actions | Tests à chaque push, contrôles obligatoires avant fusion, release sur tag |
@@ -83,18 +83,8 @@ Le rapport de chaque exécution de la CI est dans le résumé du job **Tests** e
 l'artefact `rapport-couverture`. Chaque GitHub Release contient aussi le rapport HTML du
 commit livré (`rapport-couverture-vX.Y.Z.zip`).
 
-<details>
-<summary>Installation avec pip</summary>
-
-Dans un environnement virtuel Python 3.12 activé, lancer les commandes suivantes.
-
-```bash
-python -m pip install -r requirements-dev.txt
-python -m pip install -e . --no-deps
-python -m pytest
-```
-
-</details>
+Sans uv, les dépendances de l'API sont aussi dans `requirements.txt`, exporté depuis
+`uv.lock` : `pip install -r requirements.txt`, puis `pip install -e . --no-deps`.
 
 ## Configuration locale
 
@@ -147,13 +137,9 @@ la présence des tables. Elle refuse de démarrer si l'une de ces vérifications
 | Route | Authentification | Rôle |
 | --- | --- | --- |
 | `GET /health` | Non | État du service et version du modèle |
-| `GET /modele` | Oui | Seuil, variables et résultats du modèle sur le test |
-| `GET /employes` | Oui | Employés de la base, pour en choisir un (`?departement=`, `?poste=`, `?limite=`, `?decalage=`) |
-| `GET /employes/{id}` | Oui | Les 25 champs RH d'un employé, sans son départ réel |
+| `GET /employes` | Oui | Employés de la base, pour en choisir un (`?limite=20&decalage=0`) |
 | `POST /employes/{id}/predictions` | Oui | Fait passer l'employé choisi par le modèle, enregistre et renvoie la prédiction |
 | `POST /predictions` | Oui | Même calcul pour un employé saisi à la main (25 champs en JSON) |
-| `GET /predictions` | Oui | Dernières prédictions (`?limite=20`, 100 au plus) |
-| `GET /predictions/{id}` | Oui | Une prédiction et les données qui l'ont produite |
 
 L'utilisateur choisit un employé, puis demande sa prédiction. Le modèle la calcule à ce
 moment-là : rien n'est calculé à l'avance.
@@ -174,40 +160,30 @@ Un employé inconnu renvoie 404. Une entrée invalide renvoie une erreur 422 qui
 manquant ou inconnu, valeur hors domaine, modalité absente de l'entraînement, ou durées
 incohérentes (par exemple plus d'ancienneté que d'expérience). Elle n'est pas enregistrée.
 
-## Tableau de bord
-
-Pour les besoins d'analyse des RH, un tableau de bord local permet de tester l'API sur les
-vrais employés, sans écrire de requête :
-
-```bash
-docker compose up -d
-uv run python scripts/tableau_de_bord.py      # puis ouvrir http://127.0.0.1:8050
-```
-
-- **Choisir un employé** dans la liste : recherche par numéro, poste ou département, filtre
-  par poste, et tri entre partis, restés et déjà testés. La page lit sa fiche (`GET /employes/{id}`) et demande sa prédiction
-  (`POST /employes/{id}/predictions`), calculée au moment du clic.
-- **Comparer** la prédiction au départ réel de l'employé, pour juger le modèle.
-- **Tester un scénario :** modifier des champs, par exemple supprimer les heures
-  supplémentaires, puis renvoyer l'employé au modèle (`POST /predictions`).
-- **Revoir l'historique** des prédictions de la session.
-
-Le serveur n'écoute que sur `127.0.0.1` et ajoute lui-même la clé d'API : elle n'arrive
-jamais dans le navigateur. Il ne relaie que les routes utiles à la page. Le départ réel
-vient du compte propriétaire de la base, car l'API ne l'expose pas. Chaque prédiction
-demandée depuis la page est enregistrée en base, comme un appel direct à l'API.
-
 ## Base de données
 
 Quatre tables : `employes` (le dataset complet), `modeles`, `entrees` (les 25 champs envoyés
 au modèle) et `predictions`. Le schéma, les droits d'accès, l'import et les requêtes sont
 décrits dans
-[docs/BASE_DE_DONNEES.md](docs/BASE_DE_DONNEES.md). Le script SQL est dans
-[db/schema.sql](db/schema.sql).
+[docs/BASE_DE_DONNEES.md](docs/BASE_DE_DONNEES.md).
 
 ```bash
 uv run python scripts/importer_dataset.py --source ../technova-attrition  # 1 470 employés
-uv run python scripts/interroger_db.py performances_test  # sur les employés déjà prédits
+```
+
+**Stockage.** Le dataset est importé une fois, sans prédiction. Ensuite, chaque appel au
+modèle ajoute une entrée (les 25 champs validés) et sa prédiction, dans une même
+transaction, avec la version du modèle. Rien n'est modifié ni supprimé par l'API : la
+table `predictions` est l'historique complet des échanges entre l'API et la base.
+
+**Besoins analytiques.** Les RH veulent savoir combien d'alertes le modèle lève, sur quels
+postes et départements, et si ces alertes correspondent à de vrais départs. L'équipe data
+veut suivre le modèle dans le temps pour savoir quand le réentraîner. Les quatre requêtes
+de [db/requetes.sql](db/requetes.sql) répondent à ces questions et peuvent alimenter un
+tableau de bord (Metabase, Power BI) branché en lecture sur la base.
+
+```bash
+docker compose exec -T db psql -U attrition -d attrition < db/requetes.sql
 ```
 
 ## Authentification et sécurité
@@ -241,26 +217,49 @@ uv run python scripts/interroger_db.py performances_test  # sur les employés d�
 | --- | --- |
 | [src/attrition_api/](src/attrition_api/) | `config.py` (configuration), `features.py` (calcul des variables), `modele.py` (chargement et prédiction), `schemas.py` (validation), `securite.py` (clé d'API), `db.py` (tables), `create_db.py` (création de la base), `acces.py` (rôle de l'API), `dataset.py` (import du dataset), `main.py` (routes) |
 | [tests/](tests/) | Tests unitaires dans `unit/`, tests de l'API dans `fonctionnels/` |
-| [scripts/](scripts/) | Export du modèle, import du dataset, requêtes sur la base, tableau de bord |
-| [db/](db/) | Script SQL, requêtes nommées et exemples |
-| [docs/](docs/) | Modèle, base de données, pipeline CI/CD et conventions |
+| [scripts/](scripts/) | Export du modèle et import du dataset |
+| [db/](db/) | Requêtes d'analyse |
+| [docs/](docs/) | Modèle, base de données et rapport de tests |
 
-Avant d'ouvrir une pull request vers `main`, lancer `uv run --locked ruff check .`,
-`uv run --locked ruff format --check .` et `uv run --locked pytest`. Les conventions de
-branche et de commit sont dans [docs/STANDARDS.md](docs/STANDARDS.md).
+Chaque changement passe par une branche courte (`feature/`, `fix/`, `docs/`, `test/`,
+`ci/`, `chore/`) et une pull request vers `main`, avec des messages `type: description`.
+Avant d'ouvrir la PR, lancer `uv run --locked ruff check .`,
+`uv run --locked ruff format --check .` et `uv run --locked pytest`. Après un changement de
+dépendances, exporter de nouveau `requirements.txt` :
+`uv export --locked --no-dev --no-hashes --no-emit-project -o requirements.txt`.
 
-Après un changement de dépendances, exporter de nouveau les fichiers pour pip depuis `uv.lock`.
-Après un changement de `db.py`, régénérer `db/schema.sql`.
+### Intégration continue
+
+[ci.yml](.github/workflows/ci.yml) tourne à chaque push et sur les pull requests vers
+`main`. Ses quatre jobs sont obligatoires pour fusionner, et durent moins d'une minute :
+
+- **Lint** : Ruff, et `requirements.txt` identique à `uv.lock` ;
+- **Tests** : pytest sur un PostgreSQL 17 jetable, avec au moins 90 % de couverture ;
+- **Image Docker** : construction de l'image de l'API ;
+- **Secrets** : Gitleaks sur les commits envoyés.
+
+| Environnement | Configuration |
+| --- | --- |
+| Développement | `APP_ENV=dev` dans `.env`, à partir de `.env.example`. |
+| Test | Environnement GitHub `test` : variable `APP_ENV=test`. |
+| Production | Environnement GitHub `production`, réservé aux tags `v*` : variable `APP_ENV=prod`, secrets `API_KEY` et `DATABASE_URL`. |
+
+### Publier une version
+
+[cd.yml](.github/workflows/cd.yml) se déclenche sur un tag `vX.Y.Z`. Il vérifie que le tag
+pointe sur `main` et correspond à la version de `pyproject.toml`, relance les tests sur
+PostgreSQL et construit le paquet. Le job de livraison, dans l'environnement `production`,
+contrôle les secrets puis publie une GitHub Release avec le paquet et le rapport de
+couverture HTML. L'API se déploie ensuite en local avec Docker Compose.
 
 ```bash
-uv export --locked --no-dev --no-hashes --no-emit-project -o requirements.txt
-uv export --locked --no-hashes --no-emit-project -o requirements-dev.txt
-uv run --locked python -m attrition_api.create_db --sql db/schema.sql
+git switch -c chore/version-X.Y.Z
+uv version X.Y.Z                      # pyproject.toml et uv.lock
+git commit -am "chore: passe en version X.Y.Z"
+git push -u origin chore/version-X.Y.Z && gh pr create --fill
+# après la fusion
+git switch main && git pull --ff-only
+git tag -a vX.Y.Z -m "Version X.Y.Z" && git push origin vX.Y.Z
 ```
-
-GitHub Actions lance Ruff, pytest sur PostgreSQL, la construction de l'image Docker et
-Gitleaks à chaque push et sur les pull requests vers `main`. Un tag de version déclenche la
-construction du paquet et la publication d'une GitHub Release. La procédure est dans
-[docs/CI_CD.md](docs/CI_CD.md).
 
 Projet réalisé par Benjamin Thery dans le cadre du parcours Data Scientist d'OpenClassrooms.

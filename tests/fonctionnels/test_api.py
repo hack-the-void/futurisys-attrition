@@ -57,15 +57,12 @@ def test_health_sans_authentification(client):
 def test_documentation_openapi(client):
     assert client.get("/docs").status_code == 200
     schema = client.get("/openapi.json").json()
-    assert {
+    assert set(schema["paths"]) == {
         "/health",
-        "/modele",
         "/employes",
-        "/employes/{id_employe}",
         "/employes/{id_employe}/predictions",
         "/predictions",
-        "/predictions/{id_prediction}",
-    } <= set(schema["paths"])
+    }
     assert "APIKeyHeader" in schema["components"]["securitySchemes"]
 
 
@@ -81,13 +78,9 @@ def test_modele_enregistre_au_demarrage(client, session):
 @pytest.mark.parametrize(
     ("methode", "route"),
     [
-        ("get", "/modele"),
         ("get", "/employes"),
-        ("get", "/employes/478"),
         ("post", "/employes/478/predictions"),
         ("post", "/predictions"),
-        ("get", "/predictions"),
-        ("get", "/predictions/1"),
     ],
 )
 @pytest.mark.parametrize("en_tetes", [{}, {"X-API-Key": "mauvaise-cle"}])
@@ -113,15 +106,6 @@ def test_appel_refuse_n_est_pas_enregistre(client, session):
 # --- Modèle et prédictions ------------------------------------------------------------
 
 
-def test_infos_modele(client):
-    reponse = client.get("/modele", headers=EN_TETES)
-    assert reponse.status_code == 200
-    infos = reponse.json()
-    assert infos["algorithme"] == "HistGradientBoostingClassifier"
-    assert len(infos["variables"]) == 44
-    assert infos["resultats_test"]["rappel"] == pytest.approx(0.70, abs=0.01)
-
-
 @pytest.mark.parametrize(
     ("profil", "risque_attendu"),
     [("depart", True), ("stable", False), ("premier_emploi", True)],
@@ -142,33 +126,6 @@ def test_prediction_enregistree_en_base(client, session):
     assert ligne.risque_depart is True
     assert ligne.entree.source == "api"
     assert ligne.entree.poste == EXEMPLE_EMPLOYE["poste"]
-
-
-def test_relire_une_prediction(client):
-    prediction = predire(client)
-    reponse = client.get(f"/predictions/{prediction['id_prediction']}", headers=EN_TETES)
-    assert reponse.status_code == 200
-    detail = reponse.json()
-    assert detail["entree"] == EXEMPLE_EMPLOYE
-    assert detail["probabilite_depart"] == pytest.approx(prediction["probabilite_depart"])
-
-
-def test_prediction_introuvable(client):
-    reponse = client.get("/predictions/999999", headers=EN_TETES)
-    assert reponse.status_code == 404
-
-
-def test_lister_les_dernieres_predictions(client, exemples):
-    ids = [predire(client, e["entree"])["id_prediction"] for e in exemples.values()]
-    reponse = client.get("/predictions", headers=EN_TETES, params={"limite": 2})
-    assert reponse.status_code == 200
-    assert [p["id_prediction"] for p in reponse.json()] == ids[::-1][:2]
-
-
-@pytest.mark.parametrize("limite", [0, 101])
-def test_limite_hors_bornes(client, limite):
-    reponse = client.get("/predictions", headers=EN_TETES, params={"limite": limite})
-    assert reponse.status_code == 422
 
 
 @pytest.mark.parametrize(
@@ -206,21 +163,18 @@ def test_lister_les_employes(client, employes):
     ("params", "ids"),
     [
         ({"limite": 1, "decalage": 1}, [734]),
-        ({"poste": "Représentant Commercial"}, [478]),
-        ({"departement": "Inconnu"}, []),
+        ({"decalage": 3}, []),
     ],
 )
-def test_filtrer_les_employes(client, employes, params, ids):
+def test_parcourir_les_employes(client, employes, params, ids):
     reponse = client.get("/employes", headers=EN_TETES, params=params)
     assert [e["id"] for e in reponse.json()] == ids
 
 
-def test_fiche_employe_sans_son_depart_reel(client, employes):
-    reponse = client.get("/employes/478", headers=EN_TETES)
-    assert reponse.status_code == 200
-    fiche = reponse.json()
-    assert fiche == {"id": 478, "departement": "Commercial"} | EXEMPLE_EMPLOYE
-    assert "a_quitte_l_entreprise" not in fiche
+@pytest.mark.parametrize("params", [{"limite": 0}, {"limite": 101}, {"decalage": -1}])
+def test_pagination_hors_bornes(client, params):
+    reponse = client.get("/employes", headers=EN_TETES, params=params)
+    assert reponse.status_code == 422
 
 
 @pytest.mark.parametrize("nom", ["depart", "stable", "premier_emploi"])
@@ -247,11 +201,8 @@ def test_chaque_choix_est_une_nouvelle_prediction(client, employes):
     assert len(ids) == 2
 
 
-@pytest.mark.parametrize(
-    ("methode", "route"), [("get", "/employes/1"), ("post", "/employes/1/predictions")]
-)
-def test_employe_introuvable(client, session, employes, methode, route):
-    reponse = client.request(methode, route, headers=EN_TETES)
+def test_employe_introuvable(client, session, employes):
+    reponse = client.post("/employes/1/predictions", headers=EN_TETES)
     assert reponse.status_code == 404
     assert session.scalar(select(func.count()).select_from(Entree)) == 0
 

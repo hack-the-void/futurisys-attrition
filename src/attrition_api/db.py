@@ -226,12 +226,8 @@ def enregistrer_prediction(
     modele: ModeleAttrition,
     source: str,
     employe_id: int | None = None,
-    valider: bool = True,
 ) -> PredictionEnregistree:
-    """Enregistre l'entrée et sa prédiction dans la même transaction.
-
-    Avec `valider=False`, la transaction reste ouverte pour regrouper plusieurs écritures.
-    """
+    """Enregistre l'entrée et sa prédiction dans la même transaction."""
     prediction = PredictionEnregistree(
         entree=Entree(source=source, employe_id=employe_id, **employe),
         version_modele=modele.version,
@@ -240,31 +236,14 @@ def enregistrer_prediction(
         risque_depart=probabilite >= modele.seuil,
     )
     session.add(prediction)
-    if valider:
-        session.commit()
+    session.commit()
     return prediction
 
 
-def lister_predictions(session: Session, limite: int) -> list[PredictionEnregistree]:
-    requete = select(PredictionEnregistree).order_by(PredictionEnregistree.id.desc()).limit(limite)
-    return list(session.scalars(requete))
-
-
-def lister_employes(
-    session: Session,
-    limite: int,
-    decalage: int = 0,
-    departement: str | None = None,
-    poste: str | None = None,
-) -> list[RowMapping]:
+def lister_employes(session: Session, limite: int, decalage: int = 0) -> list[RowMapping]:
     t = EmployeDataset.__table__.c
     requete = select(t.id, t.age, t.genre, t.departement, t.poste)
-    if departement:
-        requete = requete.where(t.departement == departement)
-    if poste:
-        requete = requete.where(t.poste == poste)
-    requete = requete.order_by(t.id).offset(decalage).limit(limite)
-    return list(session.execute(requete).mappings())
+    return list(session.execute(requete.order_by(t.id).offset(decalage).limit(limite)).mappings())
 
 
 def lire_employe(session: Session, id_employe: int) -> RowMapping | None:

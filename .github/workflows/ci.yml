@@ -28,11 +28,10 @@ jobs:
       - name: Vérifier le formatage
         run: uv run --locked ruff format --check .
 
-      - name: Vérifier que les requirements sont à jour
+      - name: Vérifier que requirements.txt est à jour
         run: |
           uv export --locked --no-dev --no-hashes --no-emit-project -o requirements.txt
-          uv export --locked --no-hashes --no-emit-project -o requirements-dev.txt
-          git diff --exit-code -- requirements.txt requirements-dev.txt
+          git diff --exit-code -- requirements.txt
 
   tests:
     name: Tests
