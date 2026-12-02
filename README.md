@@ -142,6 +142,29 @@ Un employé inconnu renvoie 404. Une entrée invalide renvoie une erreur 422 qui
 manquant ou inconnu, valeur hors domaine, modalité absente de l'entraînement, ou durées
 incohérentes (par exemple plus d'ancienneté que d'expérience). Elle n'est pas enregistrée.
 
+## Tableau de bord
+
+Pour les besoins d'analyse des RH, un tableau de bord local permet de tester l'API sur les
+vrais employés, sans écrire de requête :
+
+```bash
+docker compose up -d
+uv run python scripts/tableau_de_bord.py      # puis ouvrir http://127.0.0.1:8050
+```
+
+- **Choisir un employé** dans la liste : recherche par numéro, poste ou département, filtre
+  par poste, et tri entre partis, restés et déjà testés. La page lit sa fiche (`GET /employes/{id}`) et demande sa prédiction
+  (`POST /employes/{id}/predictions`), calculée au moment du clic.
+- **Comparer** la prédiction au départ réel de l'employé, pour juger le modèle.
+- **Tester un scénario :** modifier des champs, par exemple supprimer les heures
+  supplémentaires, puis renvoyer l'employé au modèle (`POST /predictions`).
+- **Revoir l'historique** des prédictions de la session.
+
+Le serveur n'écoute que sur `127.0.0.1` et ajoute lui-même la clé d'API : elle n'arrive
+jamais dans le navigateur. Il ne relaie que les routes utiles à la page. Le départ réel
+vient du compte propriétaire de la base, car l'API ne l'expose pas. Chaque prédiction
+demandée depuis la page est enregistrée en base, comme un appel direct à l'API.
+
 ## Base de données
 
 Quatre tables : `employes` (le dataset complet), `modeles`, `entrees` (les 25 champs envoyés
@@ -182,7 +205,7 @@ uv run python scripts/interroger_db.py performances_test  # sur les employés d�
 | --- | --- |
 | [src/attrition_api/](src/attrition_api/) | `config.py` (configuration), `features.py` (calcul des variables), `modele.py` (chargement et prédiction), `schemas.py` (validation), `securite.py` (clé d'API), `db.py` (tables), `create_db.py` (création de la base), `acces.py` (rôle de l'API), `dataset.py` (import du dataset), `main.py` (routes) |
 | [tests/](tests/) | Tests unitaires dans `unit/`, tests de l'API dans `fonctionnels/` |
-| [scripts/](scripts/) | Export du modèle, import du dataset, requêtes sur la base |
+| [scripts/](scripts/) | Export du modèle, import du dataset, requêtes sur la base, tableau de bord |
 | [db/](db/) | Script SQL, requêtes nommées et exemples |
 | [docs/](docs/) | Conventions, pipeline CI/CD et base de données |
 
