@@ -27,6 +27,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     create_engine,
+    event,
     func,
     inspect,
     select,
@@ -178,7 +179,14 @@ COLONNES_EMPLOYE_API = ["id", "departement", *CHAMPS_ENTREE]
 
 
 def creer_moteur(url: str) -> Engine:
-    return create_engine(url, pool_pre_ping=True)
+    moteur = create_engine(url, pool_pre_ping=True)
+    if moteur.dialect.name == "sqlite":
+        # SQLite ignore les clés étrangères par défaut : on les active pour que les tests
+        # locaux se comportent comme PostgreSQL (contrôles et ON DELETE CASCADE).
+        event.listen(
+            moteur, "connect", lambda connexion, _: connexion.execute("PRAGMA foreign_keys=ON")
+        )
+    return moteur
 
 
 def tables_manquantes(moteur: Engine) -> list[str]:
