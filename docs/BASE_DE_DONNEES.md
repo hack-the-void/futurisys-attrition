@@ -68,25 +68,25 @@ Les tables, contraintes et index sont décrits une seule fois, en Python, dans
 
 ## Choix de conception
 
-- **Dataset brut à part.** `employes` garde toutes les colonnes des extraits, y compris
+- Dataset brut à part. `employes` garde toutes les colonnes des extraits, y compris
   celles que le modèle ignore (département, heures de travail...). `entrees` ne contient
   que ce que le modèle reçoit. Un employé choisi dans la base et un employé saisi à la
   main sont donc enregistrés de la même façon.
-- **Entrées et prédictions séparées.** Une entrée peut recevoir une prédiction par version
+- Entrées et prédictions séparées : une entrée peut recevoir une prédiction par version
   de modèle (contrainte `UNIQUE (entree_id, version_modele)`). Après un nouvel entraînement,
   on peut recalculer l'historique et comparer les deux modèles sur les mêmes employés.
-- **Une colonne par champ RH plutôt qu'un JSON.** Les requêtes restent simples
+- Une colonne par champ RH plutôt qu'un JSON : les requêtes restent simples
   (`GROUP BY poste`) et PostgreSQL vérifie les types. Les colonnes reprennent les noms du
   schéma de l'API, et un test le vérifie.
-- **Seuil copié dans chaque prédiction.** Le seuil d'un modèle ne change pas, mais la ligne
+- Seuil copié dans chaque prédiction : le seuil d'un modèle ne change pas, mais la ligne
   reste lisible seule, et `risque_depart` peut être vérifié sans jointure.
-- **Contrôles dans la base.** La probabilité doit être comprise entre 0 et 1. Les clés
+- Contrôles dans la base : la probabilité doit être comprise entre 0 et 1. Les clés
   étrangères empêchent une prédiction sans entrée ou sans modèle connu.
-- **Même version, même fichier.** Au démarrage, l'API refuse une version déjà enregistrée
+- Même version, même fichier : au démarrage, l'API refuse une version déjà enregistrée
   avec une autre empreinte : un modèle ré-exporté doit changer de version.
-- **Une transaction par appel.** L'entrée et sa prédiction sont écrites ensemble. Un appel
+- Une transaction par appel : l'entrée et sa prédiction sont écrites ensemble. Un appel
   refusé (clé invalide, données invalides) n'écrit rien.
-- **Index.** Ils portent sur les colonnes filtrées dans les requêtes d'exemple : date de
+- Index : ils portent sur les colonnes filtrées dans les requêtes d'exemple : date de
   réception, poste, alerte et version.
 
 ## Accès

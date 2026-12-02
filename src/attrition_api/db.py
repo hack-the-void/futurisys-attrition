@@ -1,16 +1,4 @@
-"""Modèle de données PostgreSQL et accès aux prédictions enregistrées.
-
-Quatre tables :
-- `employes` : le dataset du projet 4, 1 470 employés avec leur départ réel ;
-- `modeles` : une ligne par version de modèle servie par l'API ;
-- `entrees` : les 25 champs RH envoyés au modèle, tels que validés par l'API ;
-- `predictions` : le résultat d'un modèle pour une entrée.
-
-Une entrée peut recevoir plusieurs prédictions, une par version de modèle. On peut ainsi
-recalculer l'historique avec un nouveau modèle et comparer les deux sur les mêmes données.
-Quand l'utilisateur choisit un employé du dataset, l'entrée pointe vers lui : on peut
-alors comparer la prédiction au départ réel directement en SQL.
-"""
+"""Tables PostgreSQL : employes, modeles, entrees et predictions (voir docs/BASE_DE_DONNEES.md)."""
 
 from collections.abc import Mapping
 from datetime import datetime

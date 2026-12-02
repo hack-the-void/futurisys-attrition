@@ -39,7 +39,7 @@ services:
     command: ["python", "-m", "attrition_api.create_db", "--roles"]
     restart: "no"
 
-  # L'API se connecte avec le rôle api_attrition : lecture et ajout, rien d'autre.
+  # L'API se connecte avec le rôle api_attrition (lecture et ajout).
   api:
     <<: *image-api
     depends_on:

@@ -110,9 +110,6 @@ def test_meme_version_avec_un_autre_fichier_refusee(session, modele):
         enregistrer_modele(session, autre)
 
 
-# --- create_db ------------------------------------------------------------------------
-
-
 def test_create_db_sans_url(monkeypatch):
     monkeypatch.setenv("APP_ENV", "dev")
     assert main([]) == 1
