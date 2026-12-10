@@ -13,7 +13,9 @@ SATISFACTIONS = [
 ]
 
 
-def construire_features(brut: pd.DataFrame, medianes_salaire_poste: dict, colonnes: list):
+def construire_features(
+    brut: pd.DataFrame, medianes_salaire_poste: dict, colonnes: list
+) -> pd.DataFrame:
     df = brut.copy()
 
     df["satisfaction_moyenne"] = df[SATISFACTIONS].mean(axis=1)
@@ -35,4 +37,4 @@ def construire_features(brut: pd.DataFrame, medianes_salaire_poste: dict, colonn
     df["frequence_deplacement"] = df["frequence_deplacement"].map(ORDRE_DEPLACEMENT)
     df = pd.get_dummies(df, columns=COLONNES_ONEHOT, dtype=int)
 
-    return df.reindex(columns=list(colonnes), fill_value=0).astype(float)
+    return df.reindex(columns=colonnes, fill_value=0).astype(float)

@@ -1,15 +1,14 @@
 """Exporte le modèle du projet 4 sans les données RH.
 
-L'artefact d'origine (`artefacts/modele_final.joblib`) contient aussi X_train, X_test, y_train
-et y_test. Ce script n'en garde que l'estimateur, fige le seuil et les médianes de salaire par
-poste, et décrit le tout dans un fichier JSON lisible.
+L'artefact d'origine contient aussi X_train, X_test, y_train et y_test. On n'en garde que
+l'estimateur ; le seuil et les médianes de salaire vont dans un fichier JSON. Le script vérifie
+d'abord que l'API recalcule exactement les variables du projet 4.
 
-Avant d'écrire, il vérifie que `attrition_api.features` reconstruit exactement les variables
-d'entraînement et de test à partir des trois extraits CSV, et que les résultats du test sont
-inchangés. Il écrit aussi les trois employés de référence utilisés par les tests.
+Il écrit aussi les trois employés de référence : en JSON pour les tests, et en CSV avec leurs
+prédictions dans db/exemples/.
 
 Usage :
-    uv run python scripts/exporter_modele.py --source ../../technova-attrition
+    uv run python scripts/exporter_modele.py --source CHEMIN_DU_PROJET_4
 """
 
 import argparse
@@ -40,6 +39,7 @@ from attrition_api.schemas import Employe
 RACINE = Path(__file__).resolve().parents[1]
 DOSSIER_TESTS = RACINE / "tests" / "donnees"
 FICHIER_EXEMPLES = DOSSIER_TESTS / "exemples_reference.json"
+FICHIER_CSV = RACINE / "db" / "exemples" / "predictions.csv"
 VERSION_MODELE = "1.0.0"
 FICHIERS_DONNEES = ["extrait_sirh.csv", "extrait_eval.csv", "extrait_sondage.csv"]
 
@@ -72,7 +72,7 @@ def en_json(valeur):
     raise TypeError(f"Type non sérialisable : {type(valeur)}")
 
 
-def ecrire_exemples(brut, modele, medianes, colonnes, ids_test):
+def ecrire_exemples(brut, modele, seuil, medianes, colonnes, ids_test):
     ids = list(EMPLOYES_REFERENCE.values())
     assert ids_test.issuperset(ids), "Les employés de référence doivent venir du jeu de test"
     entrees = brut.loc[ids, list(Employe.model_fields)].astype(object)
@@ -91,6 +91,13 @@ def ecrire_exemples(brut, modele, medianes, colonnes, ids_test):
         encoding="utf-8",
         newline="\n",
     )
+
+    entrees.insert(0, "id_employee", ids)
+    entrees["probabilite_depart"] = probas.round(4)
+    entrees["risque_depart"] = probas >= seuil
+    entrees["version_modele"] = VERSION_MODELE
+    FICHIER_CSV.parent.mkdir(exist_ok=True)
+    entrees.to_csv(FICHIER_CSV, index=False, lineterminator="\n")
 
 
 def extraire_sources(dossier: Path, ids: list[int]):
@@ -164,7 +171,7 @@ def main() -> None:
         newline="\n",
     )
 
-    ecrire_exemples(brut, modele, medianes, colonnes, set(source["X_test"].index))
+    ecrire_exemples(brut, modele, seuil, medianes, colonnes, set(source["X_test"].index))
     extraire_sources(args.source / "data", sorted(EMPLOYES_REFERENCE.values()))
     print(f"Artefact écrit dans {DOSSIER_ARTEFACTS.relative_to(RACINE)}")
 

@@ -8,7 +8,7 @@ from fastapi.security import APIKeyHeader
 en_tete_cle = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
-def verifier_cle_api(request: Request, cle_recue: str | None = Depends(en_tete_cle)):
+def verifier_cle_api(request: Request, cle_recue: str | None = Depends(en_tete_cle)) -> None:
     cle_attendue = request.app.state.settings.api_key
     if cle_attendue is None:
         raise HTTPException(503, "API_KEY n'est pas configurée")
