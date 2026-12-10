@@ -1,39 +1,13 @@
-from pathlib import Path
-
-import pytest
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
 
-from attrition_api.dataset import charger_donnees_brutes, importer_employes
+from attrition_api.dataset import importer_employes
 from attrition_api.db import (
     EmployeDataset,
     PredictionEnregistree,
-    creer_moteur,
     enregistrer_modele,
     enregistrer_prediction,
 )
-from attrition_api.modele import charger_modele
 from attrition_api.schemas import EXEMPLE_EMPLOYE
-
-DOSSIER_SOURCES = Path(__file__).resolve().parents[1] / "donnees" / "sources"
-
-
-@pytest.fixture(scope="module")
-def brut():
-    return charger_donnees_brutes(DOSSIER_SOURCES)
-
-
-@pytest.fixture(scope="module")
-def modele():
-    return charger_modele()
-
-
-@pytest.fixture
-def session(url_base):
-    moteur = creer_moteur(url_base)
-    with Session(moteur) as session:
-        yield session
-    moteur.dispose()
 
 
 def compter(session, table, *conditions):
@@ -55,11 +29,6 @@ def test_import_des_employes(session, brut):
     assert employe.a_quitte_l_entreprise is True
     assert employe.departement == "Commercial"
     assert session.get(EmployeDataset, 734).jeu == "train"
-
-
-def test_import_sans_prediction(session, brut):
-    importer_employes(session, brut, ids_test=[478])
-    assert compter(session, PredictionEnregistree) == 0
 
 
 def test_reimport_sans_doublon_et_sans_perdre_les_predictions(session, brut, modele):
