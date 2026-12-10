@@ -1,10 +1,7 @@
 # Base de données
 
-La base contient le dataset complet du projet 4 (1 470 employés) et chaque prédiction
-demandée à l'API. Aucune prédiction n'est calculée à l'avance : l'utilisateur choisit un
-employé, l'API le fait passer par le modèle, enregistre le résultat et le renvoie. On garde
-ainsi la trace de ce que le modèle a dit, sur quelles données et avec quelle version, et on
-peut comparer ses alertes aux départs réels.
+La base contient le dataset du projet 4 (1 470 employés) et chaque prédiction demandée à
+l'API, avec les données envoyées et la version du modèle.
 
 ## Schéma
 
@@ -68,18 +65,16 @@ Les tables, contraintes et index sont décrits une seule fois, en Python, dans
 
 ## Choix de conception
 
-- Dataset brut à part. `employes` garde toutes les colonnes des extraits, y compris
-  celles que le modèle ignore (département, heures de travail...). `entrees` ne contient
-  que ce que le modèle reçoit. Un employé choisi dans la base et un employé saisi à la
-  main sont donc enregistrés de la même façon.
+- `employes` garde toutes les colonnes des extraits, `entrees` seulement les 25 que le
+  modèle reçoit. Un employé choisi dans la base et un employé saisi à la main sont donc
+  enregistrés de la même façon.
 - Entrées et prédictions séparées : une entrée peut recevoir une prédiction par version
   de modèle (contrainte `UNIQUE (entree_id, version_modele)`). Après un nouvel entraînement,
   on peut recalculer l'historique et comparer les deux modèles sur les mêmes employés.
 - Une colonne par champ RH plutôt qu'un JSON : les requêtes restent simples
   (`GROUP BY poste`) et PostgreSQL vérifie les types. Les colonnes reprennent les noms du
   schéma de l'API, et un test le vérifie.
-- Seuil copié dans chaque prédiction : le seuil d'un modèle ne change pas, mais la ligne
-  reste lisible seule, et `risque_depart` peut être vérifié sans jointure.
+- Seuil copié dans chaque prédiction, pour vérifier `risque_depart` sans jointure.
 - Contrôles dans la base : la probabilité doit être comprise entre 0 et 1. Les clés
   étrangères empêchent une prédiction sans entrée ou sans modèle connu.
 - Même version, même fichier : au démarrage, l'API refuse une version déjà enregistrée
@@ -111,7 +106,7 @@ Des tests se connectent avec ce rôle et vérifient chaque refus.
 ```bash
 docker compose up -d db
 uv run python -m attrition_api.create_db --roles      # tables, rôle de l'API et droits
-uv run python scripts/importer_dataset.py --source ../technova-attrition
+uv run python scripts/importer_dataset.py --source CHEMIN_DU_PROJET_4
 ```
 
 `create_db` utilise le compte propriétaire. `--roles` crée `api_attrition` avec le mot de
@@ -122,7 +117,11 @@ tables. Avec `docker compose up`, le service
 L'import lit les trois CSV du projet 4 et prend la liste du jeu de test dans son artefact
 (`artefacts/modele_final.joblib`), qui restent hors de Git. Il insère les 1 470 employés,
 sans aucune prédiction. On peut le relancer : il met les employés à jour et garde les
-prédictions déjà faites.
+prédictions déjà faites. Sans ces fichiers, `--exemples` importe les trois employés versionnés.
+
+[db/exemples/predictions.csv](../db/exemples/predictions.csv) contient ces trois employés :
+leurs 25 champs, la probabilité, l'alerte et la version du modèle.
+`scripts/envoyer_exemples.py` les envoie à l'API et compare les résultats.
 
 ## Prédire un employé de la base
 
@@ -163,5 +162,4 @@ et le statut marital. La base ne tourne qu'en local, sur `127.0.0.1`, et l'API n
 pas le départ réel des employés. En production, il faudrait aussi fixer une durée de conservation et
 pouvoir supprimer un employé. La suppression d'une entrée supprime ses prédictions
 (`ON DELETE CASCADE`). Le dataset n'est pas versionné. Seuls trois employés du jeu de test
-(478, 734 et 1839) sont dans le dépôt : ils servent d'exemple dans Swagger et de références
-dans les tests.
+(478, 734 et 1839) sont dans le dépôt, pour les exemples et les tests.
