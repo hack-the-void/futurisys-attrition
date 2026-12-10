@@ -28,25 +28,18 @@ from attrition_api.securite import verifier_cle_api
 DESCRIPTION = """
 Estime le risque de démission d'un employé à partir de 25 champs RH.
 
-Deux façons de l'utiliser :
-- choisir un employé de la base (`GET /employes`), puis demander sa prédiction
-  (`POST /employes/{id_employe}/predictions`) ;
-- envoyer soi-même les 25 champs d'un employé (`POST /predictions`).
+- Employé de la base : `GET /employes`, puis `POST /employes/{id_employe}/predictions`.
+- Employé saisi à la main : `POST /predictions` avec les 25 champs.
 
-Dans les deux cas, le modèle calcule la prédiction au moment de l'appel.
+Une alerte (`risque_depart`) sert à proposer un entretien. Au seuil retenu, le modèle repère
+70 % des départs du jeu de test, et une alerte sur trois correspond à un vrai départ.
 
-Une alerte (`risque_depart`) signale un profil à rencontrer en entretien. Elle ne suffit
-pas à elle seule pour prendre une décision RH. Au seuil retenu, le modèle détecte 70 % des
-départs du jeu de test, et une alerte sur trois correspond à un départ.
-
-Chaque prédiction est enregistrée dans PostgreSQL avec les données reçues.
-Les routes du modèle exigent l'en-tête `X-API-Key`.
+Chaque prédiction est enregistrée dans PostgreSQL. Cliquer sur Authorize pour saisir la clé.
 """
 
 
 @asynccontextmanager
 async def cycle_de_vie(app: FastAPI) -> AsyncIterator[None]:
-    # Configuration, modèle et base sont vérifiés au démarrage : un défaut arrête le service.
     settings = Settings()
     if settings.database_url is None:
         raise RuntimeError("DATABASE_URL est obligatoire pour lancer l'API")

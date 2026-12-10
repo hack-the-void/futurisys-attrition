@@ -3,10 +3,12 @@ import os
 from pathlib import Path
 
 import pytest
-from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session
 
 from attrition_api.create_db import creer_tables
+from attrition_api.dataset import charger_donnees_brutes
 from attrition_api.db import creer_moteur
+from attrition_api.modele import charger_modele
 
 DOSSIER_DONNEES = Path(__file__).resolve().parent / "donnees"
 # En CI, TEST_DATABASE_URL pointe vers un service PostgreSQL. Sinon, SQLite suffit en local.
@@ -17,11 +19,6 @@ VARIABLES = (
     "DATABASE_URL",
     "ADMIN_DATABASE_URL",
     "API_DB_PASSWORD",
-)
-
-sous_postgresql = pytest.mark.skipif(
-    URL_BASE_TEST is None or make_url(URL_BASE_TEST).get_backend_name() != "postgresql",
-    reason="Rôles et droits : nécessite TEST_DATABASE_URL vers PostgreSQL",
 )
 
 
@@ -39,6 +36,17 @@ def exemples():
     return json.loads((DOSSIER_DONNEES / "exemples_reference.json").read_text(encoding="utf-8"))
 
 
+@pytest.fixture(scope="session")
+def modele():
+    return charger_modele()
+
+
+@pytest.fixture(scope="session")
+def brut():
+    """Les mêmes trois employés, lus dans des mini-extraits CSV."""
+    return charger_donnees_brutes(DOSSIER_DONNEES / "sources")
+
+
 @pytest.fixture
 def url_base(tmp_path):
     """URL d'une base dont les tables viennent d'être recréées, vides."""
@@ -47,3 +55,11 @@ def url_base(tmp_path):
     creer_tables(moteur, reinitialiser=True)
     moteur.dispose()
     return url
+
+
+@pytest.fixture
+def session(url_base):
+    moteur = creer_moteur(url_base)
+    with Session(moteur) as session:
+        yield session
+    moteur.dispose()

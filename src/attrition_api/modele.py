@@ -38,10 +38,12 @@ class ModeleAttrition:
         return self.estimateur.predict_proba(X)[:, 1].tolist()
 
 
-def charger_modele(fichier_modele=FICHIER_MODELE, fichier_metadonnees=FICHIER_METADONNEES):
-    metadonnees = json.loads(Path(fichier_metadonnees).read_text(encoding="utf-8"))
+def charger_modele(
+    fichier_modele: Path = FICHIER_MODELE, fichier_metadonnees: Path = FICHIER_METADONNEES
+) -> ModeleAttrition:
+    metadonnees = json.loads(fichier_metadonnees.read_text(encoding="utf-8"))
     # joblib exécute du code au chargement : on vérifie d'abord l'empreinte du fichier.
-    empreinte = hashlib.sha256(Path(fichier_modele).read_bytes()).hexdigest()
+    empreinte = hashlib.sha256(fichier_modele.read_bytes()).hexdigest()
     if empreinte != metadonnees["sha256_modele"]:
-        raise ArtefactInvalide(f"Empreinte inattendue pour {Path(fichier_modele).name}")
+        raise ArtefactInvalide(f"Empreinte inattendue pour {fichier_modele.name}")
     return ModeleAttrition(joblib.load(fichier_modele), metadonnees)

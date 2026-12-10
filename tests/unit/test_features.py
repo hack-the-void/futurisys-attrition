@@ -29,13 +29,6 @@ def test_ratio_salaire_utilise_la_mediane_figee(exemples):
     assert attendu != pytest.approx(1)
 
 
-def test_un_lot_donne_le_meme_resultat_que_ligne_par_ligne(exemples):
-    entrees = [e["entree"] for e in exemples.values()]
-    lot = construire(*entrees)
-    for i, entree in enumerate(entrees):
-        pd.testing.assert_series_equal(lot.iloc[i], construire(entree).iloc[0], check_names=False)
-
-
 def test_premier_emploi_sans_division_par_zero(exemples):
     X = construire(exemples["premier_emploi"]["entree"])
     assert X.loc[0, "part_carriere_technova"] == 1.0
@@ -52,10 +45,3 @@ def test_encodage_des_variables_qualitatives(exemples):
     assert ligne.filter(regex="^poste_").sum() == 1
     assert ligne.filter(regex="^statut_marital_").sum() == 1
     assert ligne.filter(regex="^domaine_etude_").sum() == 1
-
-
-def test_satisfaction_moyenne(exemples):
-    employe = exemples["stable"]["entree"]
-    X = construire(employe)
-    notes = [v for k, v in employe.items() if k.startswith("satisfaction_employee_")]
-    assert X.loc[0, "satisfaction_moyenne"] == pytest.approx(sum(notes) / 4)

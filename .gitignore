@@ -27,6 +27,8 @@ data/
 *.pickle
 # Trois employés du jeu de test, utilisés par les tests.
 !tests/donnees/sources/*.csv
+# Les mêmes, avec leurs prédictions.
+!db/exemples/*.csv
 # Modèle exporté sans données par scripts/exporter_modele.py.
 !src/attrition_api/artefacts/modele_attrition.joblib
 

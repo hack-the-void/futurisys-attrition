@@ -145,10 +145,10 @@ Signes d'alerte :
 3. Exporter sur une branche `feature/modele-X.Y.Z` :
    ```bash
    # dans scripts/exporter_modele.py : VERSION_MODELE = "X.Y.Z"
-   uv run python scripts/exporter_modele.py --source ../technova-attrition
+   uv run python scripts/exporter_modele.py --source CHEMIN_DU_PROJET_4
    ```
    Le script vérifie que l'API reconstruit les 44 variables, met à jour l'artefact et sa
-   description, puis régénère les probabilités de référence des tests.
+   description, puis régénère les exemples des tests et de `db/exemples/`.
 4. Vérifier avec `uv run pytest`. Les tests qui comparent des probabilités fixes
    échouent si le modèle a changé : relire les nouvelles valeurs avant de les accepter.
 5. Livrer par une PR, puis une nouvelle version de l'API avec son tag

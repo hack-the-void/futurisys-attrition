@@ -11,6 +11,7 @@ from sqlalchemy import (
     Engine,
     Float,
     ForeignKey,
+    Index,
     RowMapping,
     String,
     UniqueConstraint,
@@ -29,8 +30,38 @@ class Base(DeclarativeBase):
     pass
 
 
-class EmployeDataset(Base):
-    """Une ligne des trois extraits RH rapprochés, nettoyés mais complets."""
+class ChampsRH:
+    """Les 25 champs du modèle, dans l'ordre de schemas.Employe."""
+
+    age: Mapped[int]
+    genre: Mapped[str] = mapped_column(String(1))
+    revenu_mensuel: Mapped[float]
+    statut_marital: Mapped[str] = mapped_column(String(20))
+    poste: Mapped[str] = mapped_column(String(50))
+    nombre_experiences_precedentes: Mapped[int]
+    annee_experience_totale: Mapped[int]
+    annees_dans_l_entreprise: Mapped[int]
+    annees_dans_le_poste_actuel: Mapped[int]
+    satisfaction_employee_environnement: Mapped[int]
+    note_evaluation_precedente: Mapped[int]
+    satisfaction_employee_nature_travail: Mapped[int]
+    satisfaction_employee_equipe: Mapped[int]
+    satisfaction_employee_equilibre_pro_perso: Mapped[int]
+    note_evaluation_actuelle: Mapped[int]
+    heure_supplementaires: Mapped[bool]
+    augementation_salaire_precedente: Mapped[float]
+    nombre_participation_pee: Mapped[int]
+    nb_formations_suivies: Mapped[int]
+    distance_domicile_travail: Mapped[int]
+    niveau_education: Mapped[int]
+    domaine_etude: Mapped[str] = mapped_column(String(50))
+    frequence_deplacement: Mapped[str] = mapped_column(String(20))
+    annees_depuis_la_derniere_promotion: Mapped[int]
+    annes_sous_responsable_actuel: Mapped[int]
+
+
+class EmployeDataset(ChampsRH, Base):
+    """Une ligne des trois extraits RH rapprochés, avec les colonnes que le modèle ignore."""
 
     __tablename__ = "employes"
     __table_args__ = (CheckConstraint("jeu IN ('train', 'test')", name="jeu_train_ou_test"),)
@@ -38,40 +69,11 @@ class EmployeDataset(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False, comment="id_employee")
     jeu: Mapped[str] = mapped_column(String(5), index=True, comment="Découpage du projet 4")
     a_quitte_l_entreprise: Mapped[bool] = mapped_column(comment="Départ réel, la cible")
-
-    # SIRH
-    age: Mapped[int]
-    genre: Mapped[str] = mapped_column(String(1))
-    revenu_mensuel: Mapped[float]
-    statut_marital: Mapped[str] = mapped_column(String(20))
     departement: Mapped[str] = mapped_column(String(50))
-    poste: Mapped[str] = mapped_column(String(50))
-    nombre_experiences_precedentes: Mapped[int]
     nombre_heures_travailless: Mapped[int]
-    annee_experience_totale: Mapped[int]
-    annees_dans_l_entreprise: Mapped[int]
-    annees_dans_le_poste_actuel: Mapped[int]
-    # Évaluations
-    satisfaction_employee_environnement: Mapped[int]
-    note_evaluation_precedente: Mapped[int]
     niveau_hierarchique_poste: Mapped[int]
-    satisfaction_employee_nature_travail: Mapped[int]
-    satisfaction_employee_equipe: Mapped[int]
-    satisfaction_employee_equilibre_pro_perso: Mapped[int]
-    note_evaluation_actuelle: Mapped[int]
-    heure_supplementaires: Mapped[bool]
-    augementation_salaire_precedente: Mapped[float]
-    # Sondage
-    nombre_participation_pee: Mapped[int]
-    nb_formations_suivies: Mapped[int]
     nombre_employee_sous_responsabilite: Mapped[int]
-    distance_domicile_travail: Mapped[int]
-    niveau_education: Mapped[int]
-    domaine_etude: Mapped[str] = mapped_column(String(50))
     ayant_enfants: Mapped[str] = mapped_column(String(1))
-    frequence_deplacement: Mapped[str] = mapped_column(String(20))
-    annees_depuis_la_derniere_promotion: Mapped[int]
-    annes_sous_responsable_actuel: Mapped[int]
 
 
 class ModeleEnregistre(Base):
@@ -88,8 +90,9 @@ class ModeleEnregistre(Base):
     )
 
 
-class Entree(Base):
+class Entree(ChampsRH, Base):
     __tablename__ = "entrees"
+    __table_args__ = (Index("ix_entrees_poste", "poste"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     recue_le: Mapped[datetime] = mapped_column(
@@ -99,33 +102,6 @@ class Entree(Base):
     employe_id: Mapped[int | None] = mapped_column(
         ForeignKey("employes.id"), index=True, comment="Employé du dataset choisi, s'il y en a un"
     )
-
-    # Les 25 champs de attrition_api.schemas.Employe.
-    age: Mapped[int]
-    genre: Mapped[str] = mapped_column(String(1))
-    revenu_mensuel: Mapped[float]
-    statut_marital: Mapped[str] = mapped_column(String(20))
-    poste: Mapped[str] = mapped_column(String(50), index=True)
-    nombre_experiences_precedentes: Mapped[int]
-    annee_experience_totale: Mapped[int]
-    annees_dans_l_entreprise: Mapped[int]
-    annees_dans_le_poste_actuel: Mapped[int]
-    satisfaction_employee_environnement: Mapped[int]
-    note_evaluation_precedente: Mapped[int]
-    satisfaction_employee_nature_travail: Mapped[int]
-    satisfaction_employee_equipe: Mapped[int]
-    satisfaction_employee_equilibre_pro_perso: Mapped[int]
-    note_evaluation_actuelle: Mapped[int]
-    heure_supplementaires: Mapped[bool]
-    augementation_salaire_precedente: Mapped[float]
-    nombre_participation_pee: Mapped[int]
-    nb_formations_suivies: Mapped[int]
-    distance_domicile_travail: Mapped[int]
-    niveau_education: Mapped[int]
-    domaine_etude: Mapped[str] = mapped_column(String(50))
-    frequence_deplacement: Mapped[str] = mapped_column(String(20))
-    annees_depuis_la_derniere_promotion: Mapped[int]
-    annes_sous_responsable_actuel: Mapped[int]
 
     predictions: Mapped[list["PredictionEnregistree"]] = relationship(back_populates="entree")
 
@@ -150,17 +126,8 @@ class PredictionEnregistree(Base):
     entree: Mapped[Entree] = relationship(back_populates="predictions")
 
 
-TABLES = [
-    EmployeDataset.__table__,
-    ModeleEnregistre.__table__,
-    Entree.__table__,
-    PredictionEnregistree.__table__,
-]
-CHAMPS_ENTREE = [
-    c.name
-    for c in Entree.__table__.columns
-    if c.name not in {"id", "recue_le", "source", "employe_id"}
-]
+TABLES = list(Base.metadata.tables.values())
+CHAMPS_ENTREE = list(ChampsRH.__annotations__)
 # Colonnes de `employes` que l'API peut lire : ni la cible, ni le découpage train/test,
 # ni les colonnes que le modèle n'utilise pas.
 COLONNES_EMPLOYE_API = ["id", "departement", *CHAMPS_ENTREE]
@@ -169,8 +136,7 @@ COLONNES_EMPLOYE_API = ["id", "departement", *CHAMPS_ENTREE]
 def creer_moteur(url: str) -> Engine:
     moteur = create_engine(url, pool_pre_ping=True)
     if moteur.dialect.name == "sqlite":
-        # SQLite ignore les clés étrangères par défaut : on les active pour que les tests
-        # locaux se comportent comme PostgreSQL (contrôles et ON DELETE CASCADE).
+        # SQLite ignore les clés étrangères par défaut.
         event.listen(
             moteur, "connect", lambda connexion, _: connexion.execute("PRAGMA foreign_keys=ON")
         )
